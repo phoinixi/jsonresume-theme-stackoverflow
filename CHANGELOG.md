@@ -1,3 +1,11 @@
+## [3.3.1](https://github.com/phoinixi/jsonresume-theme-stackoverflow/compare/v3.3.0...v3.3.1) (2026-12-24)
+
+### Security and maintenance
+
+* Refresh build and test dependencies and remove vulnerable bundled release tooling.
+* Escape document metadata and prevent HTML breakout from theme color/font overrides.
+* Require a clean dependency audit and tests of the rebuilt theme before trusted npm publishing and GitHub release creation.
+
 # [3.3.0](https://github.com/phoinixi/jsonresume-theme-stackoverflow/compare/v3.2.0...v3.3.0) (2026-04-30)
 
 
