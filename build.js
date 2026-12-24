@@ -138,6 +138,12 @@ export function changeLanguage(lang) {
   language = lang;
 }
 
+function escapeHtml(value) {
+  return String(value).replace(/[&<>"']/g, (char) => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  })[char]);
+}
+
 function buildThemeOverrides(meta) {
   if (!meta || !meta.theme) return '';
   const theme = meta.theme;
@@ -156,8 +162,9 @@ function buildThemeOverrides(meta) {
   };
   const overrides = [];
   for (const [key, cssVar] of Object.entries(mapping)) {
-    if (theme[key]) {
-      overrides.push('  ' + cssVar + ': ' + theme[key] + ';');
+    const value = theme[key];
+    if (typeof value === 'string' && value && !/[<>;{}]/.test(value)) {
+      overrides.push('  ' + cssVar + ': ' + value + ';');
     }
   }
   if (overrides.length === 0) return '';
@@ -180,7 +187,7 @@ export function render(resume, options) {
   // Remove Svelte SSR comment markers
   body = body.replace(/<!--\\[-->/g, '').replace(/<!--\\]-->/g, '');
 
-  const name = resume.basics?.name || '';
+  const name = escapeHtml(resume.basics?.name || '');
   const themeOverrides = buildThemeOverrides(resume.meta);
 
   return \`<!doctype html>
@@ -199,7 +206,7 @@ export function render(resume, options) {
   <body>
     \${body}
   </body>
-</html>\`.replace('__LANG__', language);
+</html>\`.replace('__LANG__', () => escapeHtml(language));
 }
 
 const marginValue = '0.8 cm';

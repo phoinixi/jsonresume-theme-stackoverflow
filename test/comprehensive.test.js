@@ -582,3 +582,25 @@ describe("All i18n languages render", () => {
     });
   }
 });
+
+
+describe("Document metadata security", () => {
+  test("escapes the title and prevents style element breakout", () => {
+    const html = render({
+      basics: { name: "</title><script>alert(1)</script>" },
+      meta: { theme: { primaryColor: "</style><script>alert(1)</script>" } },
+    });
+    expect(html).not.toContain("<script>alert(1)</script>");
+    expect(html).toContain("<title>&lt;/title&gt;&lt;script&gt;alert(1)&lt;/script&gt;</title>");
+  });
+
+  test("preserves supported CSS color and font values", () => {
+    const html = render({
+      basics: { name: "A & B" },
+      meta: { theme: { primaryColor: "rgb(10, 20, 30)", fontFamily: '"Open Sans", sans-serif' } },
+    });
+    expect(html).toContain("<title>A &amp; B</title>");
+    expect(html).toContain("--color-accent: rgb(10, 20, 30);");
+    expect(html).toContain('--font-family: "Open Sans", sans-serif;');
+  });
+});

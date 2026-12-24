@@ -1,49 +1,66 @@
 name: Release
 
 on:
-  push:
-    branches:
-      - main
+  workflow_dispatch:
+    inputs:
+      release_version:
+        description: Version to publish (must match package.json)
+        required: true
+        type: string
 
 permissions:
   contents: write
-  issues: write
-  pull-requests: write
   id-token: write
+
+concurrency:
+  group: npm-release
+  cancel-in-progress: false
 
 jobs:
   release:
     name: Release
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-          persist-credentials: true
 
-      - name: Configure Git
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
+      - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24
+          registry-url: https://registry.npmjs.org
           cache: npm
 
-      - name: Install dependencies
-        run: npm ci
+      - run: npm ci
+      - run: npm audit --audit-level=low
+      - run: npm test -- --runInBand
+      - run: npm pack --dry-run
 
-      - name: Test
-        run: npx jest
-
-      - name: Build
-        run: npm run build
-
-      - name: Release
+      - name: Publish new version with provenance
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          HUSKY: '0'
-        run: npx semantic-release
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_VERSION: ${{ inputs.release_version }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          name=$(node -p 'require("./package.json").name')
+          version=$(node -p 'require("./package.json").version')
+          if [ "$version" != "$RELEASE_VERSION" ]; then
+            echo "Release version does not match package.json."
+            exit 1
+          fi
+          tag="v$version"
+          npm view "$name" versions --json > "$RUNNER_TEMP/npm-versions.json"
+          if node -e 'process.exit(JSON.parse(require("fs").readFileSync(process.argv[1])).includes(process.argv[2]) ? 0 : 1)' "$RUNNER_TEMP/npm-versions.json" "$version"; then
+            published_sha=$(npm view "$name@$version" gitHead)
+            if [ "$published_sha" != "$GITHUB_SHA" ]; then
+              echo "$name@$version is already published; no new release needed."
+              exit 0
+            fi
+          else
+            npm publish --access public --provenance
+          fi
+          if ! gh release view "$tag" >/dev/null 2>&1; then
+            gh release create "$tag" --target "$GITHUB_SHA" --title "$tag" --generate-notes
+          fi

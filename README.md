@@ -165,3 +165,12 @@ node docs/screenshot.js
 ## 📄 License
 
 MIT
+
+### Releasing a new version
+
+Update the version in `package.json` and `package-lock.json` together, and add
+release notes to `CHANGELOG.md`. After merging the verified changes to `main`,
+run the **Release** workflow in GitHub Actions with the exact package version.
+The workflow checks the full dependency audit, rebuilds and tests the theme,
+checks package contents, and uses npm trusted publishing with provenance before
+creating the matching GitHub release. Already-published versions are not republished.
